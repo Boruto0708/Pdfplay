@@ -1,11 +1,102 @@
-<!doctype html>
+<!DOCTYPE html>
 <html>
-  <head>
-    <meta charset="utf-8" />
-    <title>PDFPlay</title>
-  </head>
-  <body>
-    <h1>It works 🎉</h1>
-    <p>My PDF + Games app will start here.</p>
-  </body>
+<head>
+  <meta charset="utf-8">
+  <title>PDF Play</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.14.305/pdf.min.js"></script>
+  <style>
+    body { font-family: sans-serif; text-align: center; padding: 20px; }
+    #pdf-list { margin: 20px 0; }
+    .pdf-item { margin: 5px 0; }
+    canvas { border: 1px solid #ccc; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <h1>📚 PDF Play</h1>
+  <p>Upload your PDFs and play with them!</p>
+
+  <input type="file" id="fileInput" accept="application/pdf" multiple>
+
+  <div id="pdf-list"></div>
+
+  <canvas id="pdf-viewer"></canvas>
+  <div>
+    <button onclick="prevPage()">⬅ Prev</button>
+    <button onclick="nextPage()">Next ➡</button>
+  </div>
+
+  <script>
+    let pdfDocs = [];
+    let currentPdf = null;
+    let currentPage = 1;
+
+    document.getElementById("fileInput").addEventListener("change", (e) => {
+      for (let file of e.target.files) {
+        let reader = new FileReader();
+        reader.onload = function(ev) {
+          let arrayBuffer = ev.target.result;
+          pdfjsLib.getDocument({data: arrayBuffer}).promise.then(pdfDoc => {
+            pdfDocs.push({name: file.name, doc: pdfDoc});
+            updateList();
+          });
+        };
+        reader.readAsArrayBuffer(file);
+      }
+    });
+
+    function updateList() {
+      let listDiv = document.getElementById("pdf-list");
+      listDiv.innerHTML = "";
+      pdfDocs.forEach((pdf, index) => {
+        let div = document.createElement("div");
+        div.className = "pdf-item";
+        div.innerHTML = pdf.name + 
+          ` <button onclick="openPdf(${index})">Open</button>` +
+          ` <button onclick="deletePdf(${index})">Delete</button>`;
+        listDiv.appendChild(div);
+      });
+    }
+
+    function openPdf(index) {
+      currentPdf = pdfDocs[index].doc;
+      currentPage = 1;
+      renderPage();
+    }
+
+    function deletePdf(index) {
+      pdfDocs.splice(index, 1);
+      updateList();
+      if (currentPdf && pdfDocs.length === 0) {
+        currentPdf = null;
+        document.getElementById("pdf-viewer").getContext("2d").clearRect(0,0,1000,1000);
+      }
+    }
+
+    function renderPage() {
+      if (!currentPdf) return;
+      currentPdf.getPage(currentPage).then(page => {
+        let canvas = document.getElementById("pdf-viewer");
+        let context = canvas.getContext("2d");
+        let viewport = page.getViewport({scale: 1.5});
+        canvas.height = viewport.height;
+        canvas.width = viewport.width;
+        page.render({canvasContext: context, viewport: viewport});
+      });
+    }
+
+    function prevPage() {
+      if (currentPdf && currentPage > 1) {
+        currentPage--;
+        renderPage();
+      }
+    }
+
+    function nextPage() {
+      if (currentPdf && currentPage < currentPdf.numPages) {
+        currentPage++;
+        renderPage();
+      }
+    }
+  </script>
+</body>
 </html>
